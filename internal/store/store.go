@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net"
+	"net/netip"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/pksorensen/pks-agent-pulse/internal/model"
+	"github.com/pksorensen/pks-agent-pulse/internal/netguard"
 )
 
 var safeSegment = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$`)
@@ -113,15 +114,10 @@ func validatePublicHTTPURL(raw string) error {
 	if host == "localhost" || strings.HasSuffix(host, ".localhost") {
 		return errors.New("localhost targets are not allowed")
 	}
-	if ip := net.ParseIP(host); ip != nil && !isPublicIP(ip) {
+	if ip, err := netip.ParseAddr(host); err == nil && !netguard.Public(ip) {
 		return errors.New("private or local IP targets are not allowed")
 	}
 	return nil
-}
-
-func isPublicIP(ip net.IP) bool {
-	return !ip.IsLoopback() && !ip.IsPrivate() && !ip.IsLinkLocalUnicast() &&
-		!ip.IsLinkLocalMulticast() && !ip.IsUnspecified() && !ip.IsMulticast()
 }
 
 func (s *Store) GetMeasurement(owner, id string) (model.Measurement, error) {

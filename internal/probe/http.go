@@ -3,7 +3,6 @@ package probe
 import (
 	"context"
 	"crypto/tls"
-	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -12,35 +11,19 @@ import (
 	"time"
 
 	"github.com/pksorensen/pks-agent-pulse/internal/model"
+	"github.com/pksorensen/pks-agent-pulse/internal/netguard"
 )
 
 type HTTP struct{ client *http.Client }
 
 func NewHTTP(timeout time.Duration) *HTTP {
-	dialer := &net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second}
+	// The check sits on the socket, not on a lookup of its own: the name would be
+	// resolved again when connecting, and could answer differently.
+	dialer := &net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second, Control: netguard.Control}
 	transport := http.DefaultTransport.(*http.Transport).Clone()
-	transport.DialContext = func(ctx context.Context, network, address string) (net.Conn, error) {
-		host, port, err := net.SplitHostPort(address)
-		if err != nil {
-			return nil, err
-		}
-		ips, err := net.DefaultResolver.LookupIP(ctx, "ip", host)
-		if err != nil {
-			return nil, err
-		}
-		for _, ip := range ips {
-			if !publicIP(ip) {
-				return nil, fmt.Errorf("target %s resolved to a private or local address", host)
-			}
-		}
-		return dialer.DialContext(ctx, network, net.JoinHostPort(host, port))
-	}
+	transport.DialContext = dialer.DialContext
+	transport.Proxy = nil // through a proxy the check would see the proxy
 	return &HTTP{client: &http.Client{Timeout: timeout, Transport: transport}}
-}
-
-func publicIP(ip net.IP) bool {
-	return !ip.IsLoopback() && !ip.IsPrivate() && !ip.IsLinkLocalUnicast() &&
-		!ip.IsLinkLocalMulticast() && !ip.IsUnspecified() && !ip.IsMulticast()
 }
 
 func (p *HTTP) Measure(ctx context.Context, target model.Target) model.Observation {
