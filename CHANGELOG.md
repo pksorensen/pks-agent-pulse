@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.3](https://github.com/pksorensen/pks-agent-pulse/compare/pulse-v0.1.2...pulse-v0.1.3) (2026-12-30)
+
+
+### Bug Fixes
+
+* **probe:** check the address a connection is made to, and refuse more reserved ranges ([465687f](https://github.com/pksorensen/pks-agent-pulse/commit/465687fbba5506c42c23893248f61ed97ec9ed9a))
+
 ## [0.1.2](https://github.com/pksorensen/pks-agent-pulse/compare/pulse-v0.1.1...pulse-v0.1.2) (2026-08-29)
 
 
