@@ -56,6 +56,9 @@ func (p *HTTP) Measure(ctx context.Context, target model.Target) model.Observati
 		o.Error = err.Error()
 		return o
 	}
+	// No Accept header, on purpose: the gate in front of arvo's sites counts a
+	// request that asks for text/html as a page view, and Pulse is not a visitor.
+	// Nor may the name read like a crawler's ("bot", "spider"): those are refused.
 	req.Header.Set("User-Agent", "Kanariefugl-Pulse/0.1 (+https://agentics.dk)")
 	resp, err := p.client.Do(req)
 	if err != nil {

@@ -263,6 +263,17 @@ func (s *Store) LatestBatch(owner, id string, before time.Time) (*model.Batch, e
 	return latest, nil
 }
 
+// outsideWindow reports whether a day file cannot hold a row in [from, to).
+// AppendObservation names the file after the row's own UTC day, so the name is
+// enough. A name that is not a day is read, not skipped.
+func outsideWindow(name string, from, to time.Time) bool {
+	day, err := time.Parse("2006-01-02", strings.TrimSuffix(name, ".jsonl"))
+	if err != nil {
+		return false
+	}
+	return !day.Before(to) || !day.Add(24*time.Hour).After(from)
+}
+
 func (s *Store) Observations(owner, id string, from, to time.Time) ([]model.Observation, error) {
 	dir, err := s.measurementDir(owner, id)
 	if err != nil {
@@ -278,7 +289,7 @@ func (s *Store) Observations(owner, id string, from, to time.Time) ([]model.Obse
 	}
 	var out []model.Observation
 	for _, e := range entries {
-		if e.IsDir() || filepath.Ext(e.Name()) != ".jsonl" {
+		if e.IsDir() || filepath.Ext(e.Name()) != ".jsonl" || outsideWindow(e.Name(), from, to) {
 			continue
 		}
 		f, err := os.Open(filepath.Join(root, e.Name()))

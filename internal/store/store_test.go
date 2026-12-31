@@ -1,6 +1,9 @@
 package store
 
 import (
+	"bytes"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -39,6 +42,35 @@ func TestMeasurementValidationAndObservationWindow(t *testing.T) {
 	got, err := s.Observations("museliving", "website", base, base.Add(2*time.Hour))
 	if err != nil || len(got) != 2 {
 		t.Fatalf("expected inclusive-from/exclusive-to window with 2 rows, got %d: %v", len(got), err)
+	}
+}
+
+// A report over a few minutes must not read months of history. The files outside
+// the window are made unreadable as JSON lines longer than the scanner accepts,
+// so reading any of them is an error.
+func TestObservationsReadOnlyTheDaysInTheWindow(t *testing.T) {
+	root := t.TempDir()
+	s, _ := New(root)
+	midnight := time.Date(2026, 8, 17, 0, 0, 0, 0, time.UTC)
+	for _, at := range []time.Time{midnight.Add(-time.Minute), midnight, midnight.Add(time.Minute)} {
+		if err := s.AppendObservation("havnen", "auto-site", model.Observation{TimestampMs: at.UnixMilli(), URL: "https://havnen.test/", Status: 200}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	dir := filepath.Join(root, "owners", "havnen", "measurements", "auto-site", "observations")
+	tooLong := bytes.Repeat([]byte("x"), 5*1024*1024)
+	for _, day := range []string{"2026-08-15", "2026-08-18"} {
+		if err := os.WriteFile(filepath.Join(dir, day+".jsonl"), tooLong, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Across midnight: both days are read. The end is exclusive, so the 18th is not.
+	got, err := s.Observations("havnen", "auto-site", midnight.Add(-2*time.Minute), midnight.Add(24*time.Hour))
+	if err != nil || len(got) != 3 {
+		t.Fatalf("expected 3 rows from two days, got %d: %v", len(got), err)
+	}
+	if _, err := s.Observations("havnen", "auto-site", midnight.Add(-2*time.Minute), midnight.Add(24*time.Hour+time.Second)); err == nil {
+		t.Fatal("the 18th is inside this window and must be read")
 	}
 }
 
