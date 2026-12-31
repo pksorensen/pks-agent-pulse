@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.4](https://github.com/pksorensen/pks-agent-pulse/compare/pulse-v0.1.3...pulse-v0.1.4) (2026-12-31)
+
+
+### Bug Fixes
+
+* **store:** read only the day files a report covers ([efe70b1](https://github.com/pksorensen/pks-agent-pulse/commit/efe70b13c4a07e37c68238cfc2c060d73ce936fb))
+
 ## [0.1.3](https://github.com/pksorensen/pks-agent-pulse/compare/pulse-v0.1.2...pulse-v0.1.3) (2026-12-30)
 
 
